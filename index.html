@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1117">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Cuotas en familia</title>
+<style>
+:root{--bg:#0f1117;--c:#1b1f2a;--l:#2c3342;--t:#f1f3f7;--m:#98a2b5;--a:#7c6cff;--ok:#2fbf71;--no:#ef5b5b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:16px system-ui;padding:16px 16px calc(90px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:auto}
+h1{font-size:22px;margin:6px 0 16px}
+.card{background:var(--c);border:1px solid var(--l);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.m{color:var(--m);font-size:13px}.big{font-size:28px;font-weight:700;margin:6px 0}
+button{background:var(--a);color:#fff;border:0;border-radius:12px;padding:11px 14px;font:600 15px system-ui}
+button.s{background:var(--l)}button.ok{background:var(--ok)}button.no{background:transparent;color:var(--no)}
+.full{width:100%;margin-top:6px}
+input,select{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--l);border-radius:12px;padding:11px;font-size:16px;margin:6px 0 12px}
+.chk{display:flex;gap:10px;align-items:center;padding:8px 0}.chk input{width:22px;height:22px;margin:0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--c);border-top:1px solid var(--l);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;color:var(--m);font-size:11px;padding:6px 0}nav button b{display:block;font-size:21px}
+nav button.on{color:var(--t);background:var(--l)}
+dialog{background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:18px;width:min(92vw,460px)}
+dialog::backdrop{background:#000a}
+.paid{border-color:var(--ok)}
+</style></head><body>
+<main id="v"></main>
+<nav id="nav"></nav>
+<dialog id="d"></dialog>
+<input type="file" id="f" accept=".json,application/json" hidden>
+<script>
+const K='cuotasFamilia',MES='Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(' ');
+let D={rate:8,people:[],plats:[],paid:{}};
+try{D=Object.assign(D,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('No se pudo guardar en este navegador')}render()};
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const Q=n=>'Q'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2=n=>Math.round((n+1e-9)*100)/100,id=()=>Math.random().toString(36).slice(2,9);
+const gtq=p=>r2(p.amount*(p.cur=='USD'?D.rate:1)/(p.freq||1));
+const name=i=>(D.people.find(x=>x.id==i)||{name:'?'}).name;
+function calc(){const o={};D.people.forEach(p=>o[p.id]={share:0,front:0,items:[]});
+ D.plats.forEach(pl=>{const u=pl.users.filter(i=>o[i]);if(!u.length||!o[pl.holder])return;const t=gtq(pl),s=r2(t/u.length);
+  u.forEach(i=>{o[i].share+=s;o[i].items.push(pl.name+' '+Q(s))});o[pl.holder].front+=s*u.length});
+ for(const k in o)o[k].net=r2(o[k].share-o[k].front);return o}
+function payTo(){const c=Object.entries(calc()).filter(([,x])=>x.net<-.5).sort((a,b)=>a[1].net-b[1].net);return c.length?c[0][0]:null}
+const turn=(p,m)=>((m-p.start)%p.every+p.every)%p.every==0;
+let tab=0,now=new Date(),Y=now.getFullYear(),M=now.getMonth();
+function mv(n){M+=n;if(M<0){M=11;Y--}if(M>11){M=0;Y++}render()}
+function info(p,x){const owes=x.net>.01;return{owes,amt:r2((owes?x.net:x.share)*p.every)}}
+const views=[
+function(){let h=`<div class="row" style="margin-bottom:12px"><button class="s" onclick="mv(-1)">‹</button><h1 style="margin:0">${MES[M]} ${Y}</h1><button class="s" onclick="mv(1)">›</button></div>`;
+ if(!D.people.length)return h+`<div class="card"><b>¡Bienvenido!</b><p class="m">Carga tu archivo de datos o empieza agregando personas en Familia.</p><button class="full" onclick="$('#f').click()">Cargar mis datos</button></div>`;
+ const c=calc(),L=D.people.filter(p=>turn(p,M)),to=payTo();
+ if(!L.length)h+='<div class="card">Este mes no le toca a nadie 🎉</div>';
+ L.forEach(p=>{const x=c[p.id],i=info(p,x),k=Y+'-'+M+'-'+p.id,ok=D.paid[k];
+  h+=`<div class="card ${ok?'paid':''}"><div class="m">Le toca a</div><div class="row"><b style="font-size:20px">${esc(p.name)}</b><span class="m">${ok?'✅ Pagado':'⏳ Pendiente'}</span></div><div class="big">${Q(i.amt)}</div>
+  <div class="m">${i.owes?(to?'Se lo paga a '+esc(name(to)):'Su saldo'):'Es su parte (es titular, ya paga plataformas)'} · cubre ${p.every} ${p.every>1?'meses':'mes'}<br>Cuota mensual: ${Q(r2(x.share))}<br>${x.items.map(esc).join(' · ')}${i.owes&&x.front>0?'<br>Ya descontado lo que paga como titular: '+Q(r2(x.front)):''}</div>
+  <div class="row" style="margin-top:12px"><button class="${ok?'s':'ok'}" onclick="pay('${k}')">${ok?'Deshacer':'Marcar pagado'}</button><button class="s" onclick="wa('${p.id}')">Avisar por WhatsApp</button></div></div>`});
+ return h},
+function(){let h=`<div class="row" style="margin-bottom:12px"><button class="s" onclick="Y--;render()">‹</button><h1 style="margin:0">Calendario ${Y}</h1><button class="s" onclick="Y++;render()">›</button></div>`,c=calc();
+ MES.forEach((n,m)=>{const L=D.people.filter(p=>turn(p,m));h+=`<div class="card" onclick="M=${m};tab=0;render()"><b>${n}</b>${L.map(p=>`<div class="row" style="margin-top:6px"><span>${D.paid[Y+'-'+m+'-'+p.id]?'✅':'⚪'} ${esc(p.name)}</span><span>${Q(info(p,c[p.id]).amt)}</span></div>`).join('')||'<div class="m">Nadie</div>'}</div>`});return h},
+function(){let h='<h1>Plataformas</h1>',t=0;D.plats.forEach(p=>{t+=gtq(p);h+=`<div class="card" onclick="edPlat('${p.id}')"><div class="row"><b>${esc(p.name)}</b><b>${Q(gtq(p))}/mes</b></div><div class="m">${p.cur=='USD'?'$':'Q'}${p.amount} ${p.freq==12?'al año':'al mes'}${p.day?' · cobra el día '+esc(p.day):''}<br>Titular: ${esc(name(p.holder))}<br>La usan: ${p.users.map(i=>esc(name(i))).join(', ')}</div></div>`});
+ return h+`<div class="m" style="margin:10px 4px">Total al mes: ${Q(r2(t))}</div><button class="full" onclick="edPlat()">+ Agregar plataforma</button>`},
+function(){let h='<h1>Familia</h1>',c=calc();D.people.forEach(p=>{const x=c[p.id];h+=`<div class="card" onclick="edPer('${p.id}')"><div class="row"><b>${esc(p.name)}</b><b>${Q(r2(x.share))}/mes</b></div><div class="m">${p.every==1?'Paga cada mes':'Paga cada '+p.every+' meses: '+MES.filter((_,m)=>turn(p,m)).join(', ')}<br>${x.items.map(esc).join(' · ')||'Sin plataformas'}</div></div>`});
+ return h+`<button class="full" onclick="edPer()">+ Agregar persona</button>`},
+function(){return `<h1>Ajustes</h1><div class="card">Tipo de cambio (Q por $1)<input type="number" step="any" value="${D.rate}" onchange="if(+this.value>0){D.rate=+this.value;save()}"></div>
+ <div class="card"><b>Respaldo</b><p class="m">Tus datos viven solo en este teléfono. Guarda un respaldo de vez en cuando y no lo subas a GitHub.</p><button class="full" onclick="exp()">Guardar respaldo</button><button class="s full" onclick="$('#f').click()">Cargar datos o respaldo</button></div>`}];
+function render(){$('#v').innerHTML=views[tab]();$('#nav').innerHTML=[['🏠','Inicio'],['📅','Calendario'],['📺','Plataformas'],['👥','Familia'],['⚙️','Ajustes']].map((x,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render()"><b>${x[0]}</b>${x[1]}</button>`).join('')}
+function pay(k){D.paid[k]?delete D.paid[k]:D.paid[k]=1;save()}
+function wa(i){const p=D.people.find(x=>x.id==i),x=calc()[i],n=info(p,x),to=payTo();
+ const t=`Hola ${p.name} 👋 En ${MES[M].toLowerCase()} te toca ${n.owes?'pagar':'poner tu parte de'} ${Q(n.amt)} de las plataformas (${p.every} ${p.every>1?'meses':'mes'}).${n.owes&&to?' Se le paga a '+name(to)+'.':''} ¡Gracias!`;open('https://wa.me/?text='+encodeURIComponent(t))}
+const d=$('#d'),opts=(L,v)=>L.map(([a,b])=>`<option value="${a}" ${a==v?'selected':''}>${esc(b)}</option>`).join('');
+function edPer(i){const p=D.people.find(x=>x.id==i)||{name:'',every:3,start:M};
+ d.innerHTML=`<h3>${i?'Editar':'Nueva'} persona</h3>Nombre<input id="a" value="${esc(p.name)}">¿Cada cuánto paga?<select id="b">${opts([[1,'Cada mes'],[2,'Cada 2 meses'],[3,'Cada 3 meses'],[4,'Cada 4 meses'],[6,'Cada 6 meses'],[12,'Una vez al año']],p.every)}</select>Primer mes del año en que le toca<select id="c">${opts(MES.map((m,j)=>[j,m]),p.start)}</select><div class="row"><button class="s" onclick="d.close()">Cancelar</button>${i?'<button class="no" id="x">Eliminar</button>':''}<button id="g">Guardar</button></div>`;
+ d.showModal();$('#g').onclick=()=>{const n=$('#a').value.trim();if(!n)return alert('Escribe el nombre');const o={id:i||id(),name:n,every:+$('#b').value,start:+$('#c').value};i?Object.assign(p,o):D.people.push(o);d.close();save()};
+ if(i)$('#x').onclick=()=>{if(D.plats.some(q=>q.holder==i))return alert('Es titular de una plataforma. Cambia primero el titular.');if(confirm('¿Eliminar a '+p.name+'?')){D.people=D.people.filter(q=>q.id!=i);D.plats.forEach(q=>q.users=q.users.filter(u=>u!=i));d.close();save()}}}
+function edPlat(i){if(!D.people.length)return alert('Primero agrega personas en Familia');
+ const p=D.plats.find(x=>x.id==i)||{name:'',amount:'',cur:'USD',freq:1,day:'',holder:'',users:[]};
+ d.innerHTML=`<h3>${i?'Editar':'Nueva'} plataforma</h3>Nombre<input id="a" value="${esc(p.name)}">Precio total<input id="b" type="number" step="any" value="${p.amount}">Moneda<select id="c">${opts([['USD','Dólares ($)'],['GTQ','Quetzales (Q)']],p.cur)}</select>Se cobra<select id="e">${opts([[1,'Cada mes'],[12,'Cada año']],p.freq)}</select>Día de cobro (opcional)<input id="h" type="number" value="${esc(p.day||'')}">Titular (quien la paga)<select id="t">${opts(D.people.map(q=>[q.id,q.name]),p.holder)}</select>¿Quiénes la usan?${D.people.map(q=>`<label class="chk"><input type="checkbox" value="${q.id}" ${p.users.includes(q.id)?'checked':''}>${esc(q.name)}</label>`).join('')}<div class="row" style="margin-top:12px"><button class="s" onclick="d.close()">Cancelar</button>${i?'<button class="no" id="x">Eliminar</button>':''}<button id="g">Guardar</button></div>`;
+ d.showModal();$('#g').onclick=()=>{const o={id:i||id(),name:$('#a').value.trim(),amount:+$('#b').value,cur:$('#c').value,freq:+$('#e').value,day:$('#h').value,holder:$('#t').value,users:[...d.querySelectorAll('.chk input:checked')].map(x=>x.value)};
+  if(!o.name||!(o.amount>0)||!o.users.length)return alert('Falta el nombre, el precio o quiénes la usan');i?Object.assign(p,o):D.plats.push(o);d.close();save()};
+ if(i)$('#x').onclick=()=>{if(confirm('¿Eliminar '+p.name+'?')){D.plats=D.plats.filter(q=>q.id!=i);d.close();save()}}}
+function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,1)],{type:'application/json'}));a.download='respaldo-cuotas.json';a.click()}
+$('#f').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());
+ const s=x=>typeof x=='string'&&/^[\w-]+$/.test(x);
+ if(!Array.isArray(j.people)||!Array.isArray(j.plats)||!(+j.rate>0)||!j.people.every(p=>s(p.id)&&[1,2,3,4,6,12].includes(p.every))||!j.plats.every(p=>s(p.id)&&Array.isArray(p.users)&&typeof p.amount=='number'))throw 0;
+ if(D.people.length&&!confirm('Esto reemplaza los datos actuales. ¿Continuar?'))return;D={rate:+j.rate,people:j.people,plats:j.plats,paid:j.paid||{}};tab=0;save()}catch(x){alert('Ese archivo no es válido')}};
+render();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
