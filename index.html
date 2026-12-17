@@ -24,6 +24,8 @@ nav button.on{color:var(--t);background:var(--l)}
 dialog{background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:18px;width:min(92vw,460px)}
 dialog::backdrop{background:#000a}
 .paid{border-color:var(--ok)}
+.qv{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.qv span{font-size:12px;text-align:right}
+.pp{display:flex;align-items:center;gap:8px;flex:none}button.hb{padding:0;width:38px;height:38px;border-radius:10px;font-size:17px}
 .cal{gap:5px !important}.cal .card{padding:6px !important}.cal .p{margin-top:3px !important;line-height:1.15 !important}
 .cal .pt{display:block;font-style:normal;margin-top:1px}.cal .pt em{display:block;font-style:normal;font-size:10px;line-height:1.1;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .lg{position:relative;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;overflow:hidden;color:#fff;font:700 15px system-ui;flex:none;vertical-align:middle}
@@ -106,10 +108,10 @@ function(){let h=`<div class="row" style="margin-bottom:12px"><button class="s" 
  h+='<div class="cal">';
  MES.forEach((n,m)=>{const L=D.people.filter(p=>due(p,Y,m));h+=`<div class="card ${m==now.getMonth()&&Y==now.getFullYear()?'hoy':''}" onclick="M=${m};tab=0;render()"><b>${n}</b>${L.map(p=>`<div class="p"><span>${D.paid[Y+'-'+m+'-'+p.id]?'✅':'⚪'} ${esc(p.name)}</span><small>${Q(info(p,Y,m).amt)}</small><i class="pt">${info(p,Y,m).names.map(n=>`<em>${pn(n)}</em>`).join('')}</i></div>`).join('')||'<div class="m">Nadie</div>'}</div>`});h+='</div><button class="full" style="margin-top:5px;padding:9px" onclick="pdfMenu()">📄 Compartir PDF</button>';return h},
 function(){let h='<h1>Plataformas</h1>',t=0;D.plats.forEach(p=>{t+=gtq(p);const v=ver(p,nowK()),c=v.cur=='USD'?'$':'Q',f=n=>c+(+n).toFixed(2);
- h+=`<div class="card pl" onclick="edPlat('${p.id}')"><div class="row"><b class="pn">${logo(p.name)}${pn(p.name)}</b><b>${f(price(p,nowK()))}/${v.freq==12?'año':'mes'}</b></div>
+ h+=`<div class="card pl" onclick="edPlat('${p.id}')"><div class="row"><b class="pn">${logo(p.name)}${pn(p.name)}</b><span class="pp"><b>${f(price(p,nowK()))}/${v.freq==12?'año':'mes'}</b><button class="s hb" aria-label="Historial de tarifa" onclick="event.stopPropagation();historial('${p.id}')">📊</button></span></div>
  <div class="pr"><span>Plan:</span><span>${f(v.plan??v.amount)}</span>${exOn(v,nowK()).map(e=>`<span>${esc(e.name)}:</span><span>${f(e.amount)}</span>`).join('')}</div>
- <div class="pb">🗓️ ${vigente(p)}${changes(p).map(t=>`<br>📌 ${t}`).join('')}</div><div class="pb">Titular: ${esc(name(p.holder))}<br><b>${Q(gtq(p))}/mes</b></div>
- <div class="pb">La usan: ${usersOn(p,nowK()).map(i=>esc(name(i))).join(', ')||'nadie'}${p.day?'<br>Cobra el día '+esc(p.day):''}</div><button class="s full" style="margin-top:12px" onclick="event.stopPropagation();historial('${p.id}')">📊 Historial de tarifa</button></div>`});
+ <div class="pb">Titular: ${esc(name(p.holder))}<br><div class="qv"><b>${Q(gtq(p))}/mes</b><span>${vigCorta(p)}</span></div>${changes(p).map(t=>`📌 ${t}<br>`).join('')}</div>
+ <div class="pb">La usan: ${usersOn(p,nowK()).map(i=>esc(name(i))).join(', ')||'nadie'}${p.day?'<br>Cobra el día '+esc(p.day):''}</div></div>`});
  return h+`<div class="m" style="margin:10px 4px">Total al mes: ${Q(r2(t))}</div><button class="full" onclick="edPlat()">+ Agregar plataforma</button>`},
 function(){let h='<h1>Familia</h1>',c=calc();D.people.forEach(p=>{const x=c[p.id];h+=`<div class="card" onclick="edPer('${p.id}')"><div class="row"><b>${esc(p.name)}</b><b>${Q(r2(x.share))}/mes</b></div><div class="m">${sched(p).join('<br>')}<br>${x.items.map(it).join(' · ')||'Sin plataformas'}${D.cancels.filter(q=>q.person==p.id).map(q=>`<div class="row" style="margin-top:8px"><span>🚫 ${q.plats.map(j=>pn((D.plats.find(z=>z.id==j)||{name:'?'}).name)).join(', ')} · se cobra hasta ${kt(q.until)}</span><button class="s" onclick="event.stopPropagation();undo('${q.id}')">Deshacer</button></div>`).join('')}</div>${D.plats.some(q=>q.users.includes(p.id)&&!D.cancels.some(z=>z.person==p.id&&z.plats.includes(q.id)))?`<button class="s full" style="margin-top:10px" onclick="event.stopPropagation();cancelar('${p.id}')">Cancelar servicio</button>`:''}</div>`});
  return h+`<button class="full" onclick="edPer()">+ Agregar persona</button>`},
@@ -225,6 +227,7 @@ function historial(pid){const p=D.plats.find(x=>x.id==pid),T=tarifas(p),q=$('#q'
  <span class="m">¿Desde cuándo tienes la tarifa más antigua? (opcional)</span><select id="hd">${opts(L,p.desde??'')}</select><button class="s full" id="hc">Cerrar</button>`;
  $('#hd').onchange=e=>{e.target.value===''?delete p.desde:p.desde=+e.target.value;save();q.close();historial(pid)};
  $('#hc').onclick=()=>q.close();q.showModal()}
+const vigCorta=p=>{const t=tarifas(p).find(t=>t.estado=='Vigente');return t&&t.from!=null?'Vigente desde '+MES[t.from%12].slice(0,3)+'-'+Math.floor(t.from/12):'Vigente desde siempre'};
 function undo(c){ask2('¿Deshacer esta cancelación?','Deshacer',()=>{const q=D.cancels.find(z=>z.id==c);if(q.extra){const P=D.plats.find(z=>z.id==q.extra.plat);if(P){const e=(P.extras||[])[q.extra.i];if(e)delete e.until;(P.hist||[]).forEach(h=>(h.extras||[]).forEach(z=>{if(z.name==q.extra.name&&z.until==q.until)delete z.until}))}}D.cancels=D.cancels.filter(z=>z.id!=c);save()})}
 function ask2(msg,ok,fn){ask(msg,fn);$('#qs').textContent=ok}
 function cancelar(i){const p=D.people.find(x=>x.id==i),P=D.plats.filter(q=>q.users.includes(i)&&!D.cancels.some(z=>z.person==i&&z.plats.includes(q.id)));
