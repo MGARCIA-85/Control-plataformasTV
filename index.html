@@ -24,6 +24,7 @@ nav button.on{color:var(--t);background:var(--l)}
 dialog{background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:18px;width:min(92vw,460px)}
 dialog::backdrop{background:#000a}
 .paid{border-color:var(--ok)}
+.sim{padding:8px 10px}.sim select{margin:4px 0 0;padding:8px}.sim.fut{border-color:var(--a)}
 .qv{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.qv span{font-size:12px;text-align:right}
 .pp{display:flex;align-items:center;gap:8px;flex:none}button.hb{padding:0;width:38px;height:38px;border-radius:10px;font-size:17px}
 .cal{gap:5px !important}.cal .card{padding:6px !important}.cal .p{margin-top:3px !important;line-height:1.15 !important}
@@ -67,7 +68,11 @@ const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('No
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const Q=n=>'Q'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const r2=n=>Math.round((n+1e-9)*100)/100,id=()=>Math.random().toString(36).slice(2,9);
-const nowK=()=>{const t=new Date();return t.getFullYear()*12+t.getMonth()};
+const realK=()=>{const t=new Date();return t.getFullYear()*12+t.getMonth()};
+let SIM=null,VK=null;
+const nowK=()=>SIM??realK();
+const withK=(k,fn)=>{const o=SIM;SIM=k;try{return fn()}finally{SIM=o}};
+const mesOpts=()=>{const r=realK(),L=[];for(let k=r;k<=r+24;k++)L.push([k,MES[k%12]+' '+Math.floor(k/12)+(k==r?' (actual)':k==r+1?' (siguiente)':'')]);return L};
 const kt=k=>MES[k%12].toLowerCase()+' '+Math.floor(k/12);
 const exOn=(p,k)=>(p.extras||[]).filter(e=>e.until==null||k<=e.until);
 const rateAt=k=>((D.rates||[]).find(h=>k<=h.until)||D).rate;
@@ -117,7 +122,8 @@ function(){let h='<h1>Familia</h1>',c=calc();D.people.forEach(p=>{const x=c[p.id
  return h+`<button class="full" onclick="edPer()">+ Agregar persona</button>`},
 function(){return `<h1>Ajustes</h1><div class="card">Tipo de cambio (Q por $1)<input type="number" step="any" inputmode="decimal" value="${D.rate}" onchange="askRate(this)">${(D.rates||[]).filter(h=>h.until>=nowK()).map(h=>`<div class="m">📌 Hasta ${kt(h.until)}: Q${h.rate.toFixed(2)} · desde ${kt(h.until+1)}: Q${rateAt(h.until+1).toFixed(2)}</div>`).join('')}</div>
  <div class="card"><b>Respaldo</b><p class="m">Tus datos viven solo en este teléfono. Guarda un respaldo de vez en cuando y no lo subas a GitHub.</p><button class="full" onclick="exp()">Guardar respaldo</button><button class="s full" onclick="$('#f').click()">Cargar datos o respaldo</button></div>`}];
-function render(){$('#v').innerHTML=views[tab]();$('#nav').innerHTML=[['🏠','Inicio'],['📅','Calendario'],['📺','Plataformas'],['👥','Familia'],['⚙️','Ajustes']].map((x,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render()"><b>${x[0]}</b>${x[1]}</button>`).join('')}
+function sel(){const r=realK(),k=Math.max(VK??r,r);return `<div class="card sim ${k!=r?'fut':''}"><div class="m">${k!=r?'🔮 Escenario futuro: así quedaría en '+kt(k):'Calcular con base en'}</div><select onchange="VK=+this.value==realK()?null:+this.value;render()">${opts(mesOpts(),k)}</select></div>`}
+function render(){$('#v').innerHTML=tab==2||tab==3?withK(VK,views[tab]).replace('</h1>','</h1>'+(D.people.length?sel():'')):views[tab]();$('#nav').innerHTML=[['🏠','Inicio'],['📅','Calendario'],['📺','Plataformas'],['👥','Familia'],['⚙️','Ajustes']].map((x,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render()"><b>${x[0]}</b>${x[1]}</button>`).join('')}
 function pay(k,a){D.paid[k]?delete D.paid[k]:D.paid[k]=a;save()}
 function wa(i){const p=D.people.find(x=>x.id==i),n=info(p,Y,M),to=payTo(Y*12+M);
  const t=`Hola ${p.name} 👋 En ${MES[M].toLowerCase()} te toca ${n.owes?'pagar':'poner tu parte de'} ${Q(n.amt)} de las plataformas (${n.every} ${n.every>1?'meses':'mes'}).${n.owes&&to?' Se le paga a '+name(to)+'.':''} ¡Gracias!`;open('https://wa.me/?text='+encodeURIComponent(t))}
@@ -168,6 +174,7 @@ function makePDF(Y){const {jsPDF}=window.jspdf,z=new jsPDF({unit:'mm',format:'a4
  const txt=(t,x,o={})=>{z.setFont('helvetica',o.b?'bold':'normal');z.setFontSize(o.s||9.5);z.setTextColor(...(o.c||[30,30,30]));z.text(String(t),x,y,{align:o.a||'left'})};
  const names=(L,x,w)=>{let cx=x;z.setFont('helvetica','bold');z.setFontSize(8.5);L.forEach(n=>{const k=z.getTextWidth(n);if(cx+k>x+w&&cx>x){cx=x;y+=4}z.setTextColor(...col(n));z.text(n,cx,y);cx+=k+3.5})};
  txt('Control de plataformas '+Y,X,{b:1,s:17});y+=6;txt('Generado el '+new Date().toLocaleDateString('es-GT'),X,{s:8.5,c:[120,120,120]});y+=1;
+ if(nowK()!=realK()){y+=4.5;txt('Escenario futuro: plataformas y miembros calculados a '+kt(nowK()),X,{b:1,s:10,c:[107,53,217]});y+=1}
  head('Calendario de pagos '+Y);
  txt('Mes',X+2,{b:1});txt('Le toca a',X+32,{b:1});txt('Monto',X+100,{b:1,a:'right'});txt('Incluye',X+106,{b:1});y+=2.5;z.setDrawColor(215);z.line(X,y,X+W,y);y+=4.5;
  MES.forEach((m,j)=>{const L=D.people.filter(p=>due(p,Y,j));need(6*Math.max(1,L.length)+6);
@@ -175,7 +182,7 @@ function makePDF(Y){const {jsPDF}=window.jspdf,z=new jsPDF({unit:'mm',format:'a4
   L.forEach(p=>{txt(p.name,X+32);const n=info(p,Y,j);txt(Q(n.amt),X+100,{a:'right'});names(n.names,X+106,W-106);y+=5.5});
   z.line(X,y-3.3,X+W,y-3.3);y+=1.2});
  head('Plataformas');
- D.plats.forEach(p=>{const v=ver(p,nowK()),cu=v.cur=='USD'?'$':'Q',f=n=>cu+(+n).toFixed(2),E=exOn(v,nowK()),C=[vigente(p),...((p.hist||[]).length?tarifas(p).map(t=>'   '+tRango(t)+':  '+tTxt(t)):[])];need(24+4.5*(E.length+C.length));
+ D.plats.forEach(p=>{const v=ver(p,nowK()),cu=v.cur=='USD'?'$':'Q',f=n=>cu+(+n).toFixed(2),E=exOn(v,nowK()),C=[vigente(p)];need(24+4.5*(E.length+C.length));
   txt(p.name,X+2,{b:1,s:11,c:col(p.name)});txt(f(price(p,nowK()))+'/'+(v.freq==12?'año':'mes')+(v.cur=='USD'?'   =   '+Q(gtq(p))+'/mes':''),X+W-2,{b:1,a:'right'});y+=5;
   [{name:'Plan',amount:v.plan??v.amount},...E].forEach(e=>{txt(e.name+':',X+2);txt(f(e.amount),X+72,{a:'right'});y+=4.5});
   C.forEach(t=>{txt(t,X+2);y+=4.5});
@@ -192,8 +199,8 @@ function makePDF(Y){const {jsPDF}=window.jspdf,z=new jsPDF({unit:'mm',format:'a4
 function pdfMenu(){if(!D.people.length)return ask('Primero agrega personas y plataformas.');
  if(!window.jspdf)return ask('No se pudo preparar el PDF. Revisa tu internet y vuelve a abrir la app.');
  const q=$('#q'),n=new Date().getFullYear();
- q.innerHTML=`<h3>PDF de pagos</h3>Año<select id="py">${opts([[n,n+' (vigente)'],[n+1,n+1]],n)}</select><button class="ok full" id="ps">Compartir por WhatsApp</button><button class="s full" id="pd">Descargar</button><button class="s full" id="pc">Cancelar</button>`;
- const get=()=>{const a=+$('#py').value;return new File([makePDF(a).output('blob')],'Pagos-plataformas-'+a+'.pdf',{type:'application/pdf'})};
+ q.innerHTML=`<h3>PDF de pagos</h3>Año<select id="py">${opts([[n,n+' (vigente)'],[n+1,n+1]],n)}</select>Plataformas y miembros calculados a<select id="pk">${opts(mesOpts(),Math.max(VK??0,realK()))}</select><button class="ok full" id="ps">Compartir por WhatsApp</button><button class="s full" id="pd">Descargar</button><button class="s full" id="pc">Cancelar</button>`;
+ const get=()=>{const a=+$('#py').value;return new File([withK(+$('#pk').value,()=>makePDF(a)).output('blob')],'Pagos-plataformas-'+a+'.pdf',{type:'application/pdf'})};
  const dl=f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()};
  $('#pc').onclick=()=>q.close();$('#pd').onclick=()=>{dl(get());q.close()};
  $('#ps').onclick=async()=>{const f=get();q.close();if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!='AbortError'){dl(f);ask('No se pudo abrir WhatsApp. Te descargué el PDF para que lo adjuntes.')}}}else{dl(f);ask('Este navegador no permite compartir directo. Te descargué el PDF para que lo adjuntes en WhatsApp.')}};
