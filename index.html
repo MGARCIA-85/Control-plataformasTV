@@ -108,8 +108,8 @@ function(){let h=`<div class="row" style="margin-bottom:12px"><button class="s" 
 function(){let h='<h1>Plataformas</h1>',t=0;D.plats.forEach(p=>{t+=gtq(p);const v=ver(p,nowK()),c=v.cur=='USD'?'$':'Q',f=n=>c+(+n).toFixed(2);
  h+=`<div class="card pl" onclick="edPlat('${p.id}')"><div class="row"><b class="pn">${logo(p.name)}${pn(p.name)}</b><b>${f(price(p,nowK()))}/${v.freq==12?'año':'mes'}</b></div>
  <div class="pr"><span>Plan:</span><span>${f(v.plan??v.amount)}</span>${exOn(v,nowK()).map(e=>`<span>${esc(e.name)}:</span><span>${f(e.amount)}</span>`).join('')}</div>
- ${changes(p).map(t=>`<div class="pb">📌 ${t}</div>`).join('')}<div class="pb">Titular: ${esc(name(p.holder))}<br><b>${Q(gtq(p))}/mes</b></div>
- <div class="pb">La usan: ${usersOn(p,nowK()).map(i=>esc(name(i))).join(', ')||'nadie'}${p.day?'<br>Cobra el día '+esc(p.day):''}</div></div>`});
+ <div class="pb">🗓️ ${vigente(p)}${changes(p).map(t=>`<br>📌 ${t}`).join('')}</div><div class="pb">Titular: ${esc(name(p.holder))}<br><b>${Q(gtq(p))}/mes</b></div>
+ <div class="pb">La usan: ${usersOn(p,nowK()).map(i=>esc(name(i))).join(', ')||'nadie'}${p.day?'<br>Cobra el día '+esc(p.day):''}</div><button class="s full" style="margin-top:12px" onclick="event.stopPropagation();historial('${p.id}')">📊 Historial de tarifa</button></div>`});
  return h+`<div class="m" style="margin:10px 4px">Total al mes: ${Q(r2(t))}</div><button class="full" onclick="edPlat()">+ Agregar plataforma</button>`},
 function(){let h='<h1>Familia</h1>',c=calc();D.people.forEach(p=>{const x=c[p.id];h+=`<div class="card" onclick="edPer('${p.id}')"><div class="row"><b>${esc(p.name)}</b><b>${Q(r2(x.share))}/mes</b></div><div class="m">${sched(p).join('<br>')}<br>${x.items.map(it).join(' · ')||'Sin plataformas'}${D.cancels.filter(q=>q.person==p.id).map(q=>`<div class="row" style="margin-top:8px"><span>🚫 ${q.plats.map(j=>pn((D.plats.find(z=>z.id==j)||{name:'?'}).name)).join(', ')} · se cobra hasta ${kt(q.until)}</span><button class="s" onclick="event.stopPropagation();undo('${q.id}')">Deshacer</button></div>`).join('')}</div>${D.plats.some(q=>q.users.includes(p.id)&&!D.cancels.some(z=>z.person==p.id&&z.plats.includes(q.id)))?`<button class="s full" style="margin-top:10px" onclick="event.stopPropagation();cancelar('${p.id}')">Cancelar servicio</button>`:''}</div>`});
  return h+`<button class="full" onclick="edPer()">+ Agregar persona</button>`},
@@ -173,7 +173,7 @@ function makePDF(Y){const {jsPDF}=window.jspdf,z=new jsPDF({unit:'mm',format:'a4
   L.forEach(p=>{txt(p.name,X+32);const n=info(p,Y,j);txt(Q(n.amt),X+100,{a:'right'});names(n.names,X+106,W-106);y+=5.5});
   z.line(X,y-3.3,X+W,y-3.3);y+=1.2});
  head('Plataformas');
- D.plats.forEach(p=>{const v=ver(p,nowK()),cu=v.cur=='USD'?'$':'Q',f=n=>cu+(+n).toFixed(2),E=exOn(v,nowK()),C=changes(p);need(24+4.5*(E.length+C.length));
+ D.plats.forEach(p=>{const v=ver(p,nowK()),cu=v.cur=='USD'?'$':'Q',f=n=>cu+(+n).toFixed(2),E=exOn(v,nowK()),C=[vigente(p),...((p.hist||[]).length?tarifas(p).map(t=>'   '+tRango(t)+':  '+tTxt(t)):[])];need(24+4.5*(E.length+C.length));
   txt(p.name,X+2,{b:1,s:11,c:col(p.name)});txt(f(price(p,nowK()))+'/'+(v.freq==12?'año':'mes')+(v.cur=='USD'?'   =   '+Q(gtq(p))+'/mes':''),X+W-2,{b:1,a:'right'});y+=5;
   [{name:'Plan',amount:v.plan??v.amount},...E].forEach(e=>{txt(e.name+':',X+2);txt(f(e.amount),X+72,{a:'right'});y+=4.5});
   C.forEach(t=>{txt(t,X+2);y+=4.5});
@@ -213,6 +213,18 @@ function askRate(el){const nv=+el.value;if(!(nv>0)||nv==D.rate){el.value=D.rate;
  $('#qs').onclick=()=>{const v=$('#qm').value;if(v!='all'){const u=+v-1,H=D.rates||[],keep=H.filter(h=>h.until<u),c=H.find(h=>h.until>=u)||D;keep.push({until:u,rate:c.rate});D.rates=keep}
   D.rate=nv;q.close();save()};
  q.showModal()}
+function tarifas(p){const H=p.hist||[],n=nowK(),V=[...H,p];return V.map((v,j)=>{const from=j?H[j-1].until+1:(p.desde??null),to=j<H.length?H[j].until:null,k=j?from:(to??n);
+ return{from,to,v,amt:price(p,k),cur:v.cur,freq:v.freq,estado:from!=null&&from>n?'Programada':(to!=null&&to<n?'Anterior':'Vigente')}})}
+const tTxt=t=>(t.cur=='USD'?'$':'Q')+t.amt.toFixed(2)+'/'+(t.freq==12?'año':'mes');
+const tRango=t=>t.from==null?(t.to==null?'Desde siempre':'Hasta '+kt(t.to)):(t.to==null?'Desde '+kt(t.from):t.from==t.to?kt(t.from):kt(t.from)+' a '+kt(t.to));
+const vigente=p=>{const t=tarifas(p).find(t=>t.estado=='Vigente');return t&&t.from!=null?'Tarifa vigente desde '+kt(t.from):'Tarifa vigente desde siempre'};
+function historial(pid){const p=D.plats.find(x=>x.id==pid),T=tarifas(p),q=$('#q'),L=[['','Sin fecha']],max=p.hist?.length?p.hist[0].until:nowK()+24;
+ for(let k=2015*12;k<=max;k++)L.push([k,MES[k%12]+' '+Math.floor(k/12)]);
+ q.innerHTML=`<h3>Historial de ${pn(p.name)}</h3>${T.map((t,j)=>{const a=T[j-1];let c='';if(a&&a.cur==t.cur&&a.freq==t.freq){const x=r2(t.amt-a.amt);if(x)c=`<span style="color:var(--${x>0?'no':'ok'})">${x>0?'📈 subió':'📉 bajó'} ${t.cur=='USD'?'$':'Q'}${Math.abs(x).toFixed(2)}</span>`}
+  return `<div class="card" style="${t.estado=='Vigente'?'border-color:var(--a)':''}"><div class="row"><b>${tTxt(t)}</b><span class="m">${t.estado}</span></div><div class="m">${tRango(t)}</div>${c?`<div style="font-size:13px;margin-top:4px">${c}</div>`:''}</div>`}).reverse().join('')}
+ <span class="m">¿Desde cuándo tienes la tarifa más antigua? (opcional)</span><select id="hd">${opts(L,p.desde??'')}</select><button class="s full" id="hc">Cerrar</button>`;
+ $('#hd').onchange=e=>{e.target.value===''?delete p.desde:p.desde=+e.target.value;save();q.close();historial(pid)};
+ $('#hc').onclick=()=>q.close();q.showModal()}
 function undo(c){ask2('¿Deshacer esta cancelación?','Deshacer',()=>{const q=D.cancels.find(z=>z.id==c);if(q.extra){const P=D.plats.find(z=>z.id==q.extra.plat);if(P){const e=(P.extras||[])[q.extra.i];if(e)delete e.until;(P.hist||[]).forEach(h=>(h.extras||[]).forEach(z=>{if(z.name==q.extra.name&&z.until==q.until)delete z.until}))}}D.cancels=D.cancels.filter(z=>z.id!=c);save()})}
 function ask2(msg,ok,fn){ask(msg,fn);$('#qs').textContent=ok}
 function cancelar(i){const p=D.people.find(x=>x.id==i),P=D.plats.filter(q=>q.users.includes(i)&&!D.cancels.some(z=>z.person==i&&z.plats.includes(q.id)));
