@@ -59,7 +59,7 @@ const it=t=>{const k=t.lastIndexOf(' Q');return pn(t.slice(0,k))+esc(t.slice(k))
 const logo=n=>{const b=brand(n);return `<span class="lg" style="background:${b?b[2]:'#4a5366'}">${esc((n[0]||'?').toUpperCase())}${b?`<img alt="" src="https://www.google.com/s2/favicons?domain=${b[1]}&sz=128" onerror="this.remove()">`:''}</span>`};
 function ask(msg,fn){const q=$('#q');q.innerHTML='<h3></h3><div class="row"><button class="s" id="qn">Cancelar</button>'+(fn?'<button class="del" id="qs">Eliminar</button>':'')+'</div>';q.querySelector('h3').textContent=msg;if(!fn)$('#qn').textContent='Entendido';$('#qn').onclick=()=>q.close();if(fn)$('#qs').onclick=()=>{q.close();fn()};q.showModal()}
 const K='cuotasFamilia',MES='Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(' ');
-let D={rate:8,people:[],plats:[],paid:{},cancels:[]};
+let D={rate:8,rates:[],people:[],plats:[],paid:{},cancels:[]};
 try{D=Object.assign(D,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('No se pudo guardar en este navegador')}render()};
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -68,8 +68,10 @@ const r2=n=>Math.round((n+1e-9)*100)/100,id=()=>Math.random().toString(36).slice
 const nowK=()=>{const t=new Date();return t.getFullYear()*12+t.getMonth()};
 const kt=k=>MES[k%12].toLowerCase()+' '+Math.floor(k/12);
 const exOn=(p,k)=>(p.extras||[]).filter(e=>e.until==null||k<=e.until);
-const price=(p,k)=>p.plan==null?p.amount:r2(p.plan+exOn(p,k).reduce((t,e)=>t+e.amount,0));
-const gtq=(p,k=nowK())=>r2(price(p,k)*(p.cur=='USD'?D.rate:1)/(p.freq||1));
+const rateAt=k=>((D.rates||[]).find(h=>k<=h.until)||D).rate;
+const ver=(p,k)=>(p.hist||[]).find(h=>k<=h.until)||p;
+const price=(p,k)=>{const v=ver(p,k);return v.plan==null?v.amount:r2(v.plan+exOn(v,k).reduce((t,e)=>t+e.amount,0))};
+const gtq=(p,k=nowK())=>{const v=ver(p,k);return r2(price(p,k)*(v.cur=='USD'?rateAt(k):1)/(v.freq||1))};
 const usersOn=(p,k)=>p.users.filter(i=>!(k<p.since?.[i])&&!D.cancels.some(c=>c.person==i&&c.plats.includes(p.id)&&k>c.until));
 const name=i=>(D.people.find(x=>x.id==i)||{name:'?'}).name;
 function calc(k=nowK()){const o={};D.people.forEach(p=>o[p.id]={share:0,front:0,items:[],names:[]});
@@ -98,15 +100,15 @@ function(){let h=`<div class="row" style="margin-bottom:12px"><button class="s" 
 function(){let h=`<div class="row" style="margin-bottom:12px"><button class="s" onclick="Y--;render()">‹</button><h1 style="margin:0">Calendario ${Y}</h1><button class="s" onclick="Y++;render()">›</button></div>`,c=calc();
  h+='<div class="cal">';
  MES.forEach((n,m)=>{const L=D.people.filter(p=>due(p,Y,m));h+=`<div class="card ${m==now.getMonth()&&Y==now.getFullYear()?'hoy':''}" onclick="M=${m};tab=0;render()"><b>${n}</b>${L.map(p=>`<div class="p"><span>${D.paid[Y+'-'+m+'-'+p.id]?'✅':'⚪'} ${esc(p.name)}</span><small>${Q(info(p,Y,m).amt)}</small><i class="pt">${info(p,Y,m).names.map(n=>`<em>${pn(n)}</em>`).join('')}</i></div>`).join('')||'<div class="m">Nadie</div>'}</div>`});h+='</div><button class="full" style="margin-top:5px;padding:9px" onclick="pdfMenu()">📄 Compartir PDF</button>';return h},
-function(){let h='<h1>Plataformas</h1>',t=0;D.plats.forEach(p=>{t+=gtq(p);const c=p.cur=='USD'?'$':'Q',f=n=>c+(+n).toFixed(2);
- h+=`<div class="card pl" onclick="edPlat('${p.id}')"><div class="row"><b class="pn">${logo(p.name)}${pn(p.name)}</b><b>${f(price(p,nowK()))}/${p.freq==12?'año':'mes'}</b></div>
- <div class="pr"><span>Plan:</span><span>${f(p.plan??p.amount)}</span>${exOn(p,nowK()).map(e=>`<span>${esc(e.name)}:</span><span>${f(e.amount)}</span>`).join('')}</div>
- <div class="pb">Titular: ${esc(name(p.holder))}<br><b>${Q(gtq(p))}/mes</b></div>
+function(){let h='<h1>Plataformas</h1>',t=0;D.plats.forEach(p=>{t+=gtq(p);const v=ver(p,nowK()),c=v.cur=='USD'?'$':'Q',f=n=>c+(+n).toFixed(2);
+ h+=`<div class="card pl" onclick="edPlat('${p.id}')"><div class="row"><b class="pn">${logo(p.name)}${pn(p.name)}</b><b>${f(price(p,nowK()))}/${v.freq==12?'año':'mes'}</b></div>
+ <div class="pr"><span>Plan:</span><span>${f(v.plan??v.amount)}</span>${exOn(v,nowK()).map(e=>`<span>${esc(e.name)}:</span><span>${f(e.amount)}</span>`).join('')}</div>
+ ${changes(p).map(t=>`<div class="pb">📌 ${t}</div>`).join('')}<div class="pb">Titular: ${esc(name(p.holder))}<br><b>${Q(gtq(p))}/mes</b></div>
  <div class="pb">La usan: ${usersOn(p,nowK()).map(i=>esc(name(i))).join(', ')||'nadie'}${p.day?'<br>Cobra el día '+esc(p.day):''}</div></div>`});
  return h+`<div class="m" style="margin:10px 4px">Total al mes: ${Q(r2(t))}</div><button class="full" onclick="edPlat()">+ Agregar plataforma</button>`},
 function(){let h='<h1>Familia</h1>',c=calc();D.people.forEach(p=>{const x=c[p.id];h+=`<div class="card" onclick="edPer('${p.id}')"><div class="row"><b>${esc(p.name)}</b><b>${Q(r2(x.share))}/mes</b></div><div class="m">${p.every==1?'Paga cada mes':'Paga cada '+p.every+' meses: '+MES.filter((_,m)=>turn(p,m)).join(', ')}<br>${x.items.map(it).join(' · ')||'Sin plataformas'}${D.cancels.filter(q=>q.person==p.id).map(q=>`<div class="row" style="margin-top:8px"><span>🚫 ${q.plats.map(j=>pn((D.plats.find(z=>z.id==j)||{name:'?'}).name)).join(', ')} · se cobra hasta ${kt(q.until)}</span><button class="s" onclick="event.stopPropagation();undo('${q.id}')">Deshacer</button></div>`).join('')}</div>${D.plats.some(q=>q.users.includes(p.id)&&!D.cancels.some(z=>z.person==p.id&&z.plats.includes(q.id)))?`<button class="s full" style="margin-top:10px" onclick="event.stopPropagation();cancelar('${p.id}')">Cancelar servicio</button>`:''}</div>`});
  return h+`<button class="full" onclick="edPer()">+ Agregar persona</button>`},
-function(){return `<h1>Ajustes</h1><div class="card">Tipo de cambio (Q por $1)<input type="number" step="any" value="${D.rate}" onchange="if(+this.value>0){D.rate=+this.value;save()}"></div>
+function(){return `<h1>Ajustes</h1><div class="card">Tipo de cambio (Q por $1)<input type="number" step="any" inputmode="decimal" value="${D.rate}" onchange="askRate(this)">${(D.rates||[]).filter(h=>h.until>=nowK()).map(h=>`<div class="m">📌 Hasta ${kt(h.until)}: Q${h.rate.toFixed(2)} · desde ${kt(h.until+1)}: Q${rateAt(h.until+1).toFixed(2)}</div>`).join('')}</div>
  <div class="card"><b>Respaldo</b><p class="m">Tus datos viven solo en este teléfono. Guarda un respaldo de vez en cuando y no lo subas a GitHub.</p><button class="full" onclick="exp()">Guardar respaldo</button><button class="s full" onclick="$('#f').click()">Cargar datos o respaldo</button></div>`}];
 function render(){$('#v').innerHTML=views[tab]();$('#nav').innerHTML=[['🏠','Inicio'],['📅','Calendario'],['📺','Plataformas'],['👥','Familia'],['⚙️','Ajustes']].map((x,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render()"><b>${x[0]}</b>${x[1]}</button>`).join('')}
 function pay(k,a){D.paid[k]?delete D.paid[k]:D.paid[k]=a;save()}
@@ -129,13 +131,16 @@ function edPlat(i){if(!D.people.length)return alert('Primero agrega personas en 
   if(!(plan>0)||extras.some(e=>!(e.amount>0)))return alert('Revisa el precio del plan y de los extras');
   const o={id:i||id(),name:$('#a').value.trim(),plan,extras,amount:r2(plan+extras.reduce((t,e)=>t+e.amount,0)),cur:$('#c').value,freq:+$('#e').value,day:$('#h').value,holder:$('#t').value,users:[...d.querySelectorAll('.chk input:checked')].map(x=>x.value)};
   o.since={};d.querySelectorAll('.sn').forEach(x=>{if(o.users.includes(x.dataset.p)&&x.value!==''&&!(p.users.includes(x.dataset.p)&&p.since?.[x.dataset.p]==null))o.since[x.dataset.p]=+x.value});
-  if(!o.name||!(o.amount>0)||!o.users.length)return alert('Falta el nombre, el precio o quiénes la usan');i?Object.assign(p,o):D.plats.push(o);d.close();save()};
+  if(!o.name||!(o.amount>0)||!o.users.length)return alert('Falta el nombre, el precio o quiénes la usan');if(!i){D.plats.push(o);d.close();return save()}
+  const sig=x=>JSON.stringify([x.plan??x.amount,(x.extras||[]).map(e=>e.amount),x.cur,+x.freq||1]);
+  if(sig(o)==sig(p)){Object.assign(p,o);d.close();return save()}
+  askFrom(p,o)};
  if(i)$('#x').onclick=()=>{ask('¿Estás seguro de eliminar '+p.name+'?',()=>{D.plats=D.plats.filter(q=>q.id!=i);d.close();save()})}}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,1)],{type:'application/json'}));a.download='respaldo-cuotas.json';a.click()}
 $('#f').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());
  const s=x=>typeof x=='string'&&/^[\w-]+$/.test(x);
  if(!Array.isArray(j.people)||!Array.isArray(j.plats)||!(+j.rate>0)||!j.people.every(p=>s(p.id)&&[1,2,3,4,6,12].includes(p.every))||!j.plats.every(p=>s(p.id)&&Array.isArray(p.users)&&typeof p.amount=='number'&&(p.extras==null||Array.isArray(p.extras))))throw 0;
- if(D.people.length&&!confirm('Esto reemplaza los datos actuales. ¿Continuar?'))return;const C=j.cancels||[];if(!Array.isArray(C)||!C.every(q=>s(q.id)&&s(q.person)&&Array.isArray(q.plats)&&Number.isInteger(q.until)))throw 0;D={rate:+j.rate,people:j.people,plats:j.plats,paid:j.paid||{},cancels:C};tab=0;save()}catch(x){alert('Ese archivo no es válido')}};
+ if(D.people.length&&!confirm('Esto reemplaza los datos actuales. ¿Continuar?'))return;const C=j.cancels||[],RT=j.rates||[];if(!Array.isArray(RT)||!RT.every(h=>Number.isInteger(h.until)&&typeof h.rate=='number'&&h.rate>0))throw 0;if(!Array.isArray(C)||!C.every(q=>s(q.id)&&s(q.person)&&Array.isArray(q.plats)&&Number.isInteger(q.until)))throw 0;D={rate:+j.rate,rates:RT,people:j.people,plats:j.plats,paid:j.paid||{},cancels:C};tab=0;save()}catch(x){alert('Ese archivo no es válido')}};
 function makePDF(Y){const {jsPDF}=window.jspdf,z=new jsPDF({unit:'mm',format:'a4'}),X=14,W=182,c=calc();let y=16;
  const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
  const ink={'#FF3B41':'#D7141A','#4FA3FF':'#1463C4','#A978FF':'#6B35D9','#00A8E1':'#007DA8','#FF4E45':'#D7141A','#1ED760':'#12833B'};
@@ -152,9 +157,10 @@ function makePDF(Y){const {jsPDF}=window.jspdf,z=new jsPDF({unit:'mm',format:'a4
   L.forEach(p=>{txt(p.name,X+32);const n=info(p,Y,j);txt(Q(n.amt),X+100,{a:'right'});names(n.names,X+106,W-106);y+=5.5});
   z.line(X,y-3.3,X+W,y-3.3);y+=1.2});
  head('Plataformas');
- D.plats.forEach(p=>{const cu=p.cur=='USD'?'$':'Q',f=n=>cu+(+n).toFixed(2),E=exOn(p,nowK());need(24+4.5*E.length);
-  txt(p.name,X+2,{b:1,s:11,c:col(p.name)});txt(f(price(p,nowK()))+'/'+(p.freq==12?'año':'mes')+(p.cur=='USD'?'   =   '+Q(gtq(p))+'/mes':''),X+W-2,{b:1,a:'right'});y+=5;
-  [{name:'Plan',amount:p.plan??p.amount},...E].forEach(e=>{txt(e.name+':',X+2);txt(f(e.amount),X+72,{a:'right'});y+=4.5});
+ D.plats.forEach(p=>{const v=ver(p,nowK()),cu=v.cur=='USD'?'$':'Q',f=n=>cu+(+n).toFixed(2),E=exOn(v,nowK()),C=changes(p);need(24+4.5*(E.length+C.length));
+  txt(p.name,X+2,{b:1,s:11,c:col(p.name)});txt(f(price(p,nowK()))+'/'+(v.freq==12?'año':'mes')+(v.cur=='USD'?'   =   '+Q(gtq(p))+'/mes':''),X+W-2,{b:1,a:'right'});y+=5;
+  [{name:'Plan',amount:v.plan??v.amount},...E].forEach(e=>{txt(e.name+':',X+2);txt(f(e.amount),X+72,{a:'right'});y+=4.5});
+  C.forEach(t=>{txt(t,X+2);y+=4.5});
   txt('Titular: '+name(p.holder)+(p.day?'   |   Cobra el día '+p.day:''),X+2);y+=4.5;
   const u=z.splitTextToSize('La usan: '+usersOn(p,nowK()).map(name).join(', '),W-4);u.forEach(l=>{txt(l,X+2);y+=4.5});y+=1;z.line(X,y-2,X+W,y-2);y+=3.5});
  txt('Total al mes: '+Q(r2(D.plats.reduce((t,p)=>t+gtq(p),0))),X+W-2,{b:1,a:'right'});y+=3;
@@ -163,7 +169,7 @@ function makePDF(Y){const {jsPDF}=window.jspdf,z=new jsPDF({unit:'mm',format:'a4
   txt(p.every==1?'Paga cada mes':'Paga cada '+p.every+' meses: '+MES.filter((_,j)=>turn(p,j)).join(', '),X+2);y+=4.5;
   names(x.items.map(t=>t.slice(0,t.lastIndexOf(' Q'))),X+2,W-4);y+=3;z.line(X,y,X+W,y);y+=5});
  head('Reglas');
- ['No compartir correos ni contraseñas con personas fuera del grupo.','La cuota se paga a más tardar el 30 del mes que te toca (en febrero, el último día).','Para cancelar el servicio, avisar antes del 15 del mes vigente. Si avisas del 1 al 14, se te cobra hasta el mes vigente; del 15 en adelante, se te cobra también el mes siguiente.','Si una plataforma cambia de precio, se avisa al grupo y se recalculan las cuotas.','Tasa de cambio: Q'+(+D.rate).toFixed(2)+' por $1.'].forEach((t,i)=>{const L=z.splitTextToSize((i+1)+'.  '+t,W-4);need(L.length*5+2);L.forEach(l=>{txt(l,X+2,{s:10});y+=5});y+=1.5});
+ ['No compartir correos ni contraseñas con personas fuera del grupo.','La cuota se paga a más tardar el 30 del mes que te toca (en febrero, el último día).','Para cancelar el servicio, avisar antes del 15 del mes vigente. Si avisas del 1 al 14, se te cobra hasta el mes vigente; del 15 en adelante, se te cobra también el mes siguiente.','Si una plataforma cambia de precio, se avisa al grupo y se recalculan las cuotas.','Tasa de cambio: Q'+(+rateAt(nowK())).toFixed(2)+' por $1.'].forEach((t,i)=>{const L=z.splitTextToSize((i+1)+'.  '+t,W-4);need(L.length*5+2);L.forEach(l=>{txt(l,X+2,{s:10});y+=5});y+=1.5});
  return z}
 function pdfMenu(){if(!D.people.length)return ask('Primero agrega personas y plataformas.');
  if(!window.jspdf)return ask('No se pudo preparar el PDF. Revisa tu internet y vuelve a abrir la app.');
@@ -175,7 +181,23 @@ function pdfMenu(){if(!D.people.length)return ask('Primero agrega personas y pla
  $('#ps').onclick=async()=>{const f=get();q.close();if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!='AbortError'){dl(f);ask('No se pudo abrir WhatsApp. Te descargué el PDF para que lo adjuntes.')}}}else{dl(f);ask('Este navegador no permite compartir directo. Te descargué el PDF para que lo adjuntes en WhatsApp.')}};
  q.showModal()}
 
-function undo(c){ask2('¿Deshacer esta cancelación?','Deshacer',()=>{const q=D.cancels.find(z=>z.id==c);if(q.extra){const e=(D.plats.find(z=>z.id==q.extra.plat)?.extras||[])[q.extra.i];if(e)delete e.until}D.cancels=D.cancels.filter(z=>z.id!=c);save()})}
+function changes(p){const n=nowK();return(p.hist||[]).filter(h=>h.until>=n).map(h=>{const k=h.until+1,v=ver(p,k);return 'Desde '+kt(k)+': '+(v.cur=='USD'?'$':'Q')+price(p,k).toFixed(2)+'/'+(v.freq==12?'año':'mes')})}
+function askFrom(p,o){const q=$('#q'),n=nowK(),y0=Math.floor(n/12)*12,L=[];for(let k=y0;k<y0+24;k++)L.push([k,'Desde '+kt(k)]);L.push(['all','Es una corrección (todos los meses)']);
+ q.innerHTML=`<h3>¿Desde qué mes aplica el precio nuevo?</h3><p class="m">Los meses anteriores se quedan con el precio de antes.</p><select id="qm">${opts(L,n)}</select><div class="row"><button class="s" id="qn">Cancelar</button><button id="qs">Guardar</button></div>`;
+ $('#qn').onclick=()=>q.close();
+ $('#qs').onclick=()=>{const v=$('#qm').value;if(v!='all'){const u=+v-1,H=p.hist||[],keep=H.filter(h=>h.until<u),c=H.find(h=>h.until>=u)||p;
+   keep.push(JSON.parse(JSON.stringify({until:u,plan:c.plan,amount:c.amount,extras:c.extras||[],cur:c.cur,freq:c.freq})));p.hist=keep}
+  Object.assign(p,o);q.close();d.close();save()};
+ q.showModal()}
+function askRate(el){const nv=+el.value;if(!(nv>0)||nv==D.rate){el.value=D.rate;return}
+ const q=$('#q'),n=nowK(),y0=Math.floor(n/12)*12,L=[];for(let k=y0;k<y0+24;k++)L.push([k,'Desde '+kt(k)]);L.push(['all','Es una corrección (todos los meses)']);
+ q.innerHTML=`<h3>¿Desde qué mes aplica la tasa de Q${nv.toFixed(2)}?</h3><p class="m">Los meses anteriores se quedan con la tasa de antes.</p><select id="qm">${opts(L,n)}</select><div class="row"><button class="s" id="qn">Cancelar</button><button id="qs">Guardar</button></div>`;
+ q.onclose=()=>{q.onclose=null;render()};
+ $('#qn').onclick=()=>q.close();
+ $('#qs').onclick=()=>{const v=$('#qm').value;if(v!='all'){const u=+v-1,H=D.rates||[],keep=H.filter(h=>h.until<u),c=H.find(h=>h.until>=u)||D;keep.push({until:u,rate:c.rate});D.rates=keep}
+  D.rate=nv;q.close();save()};
+ q.showModal()}
+function undo(c){ask2('¿Deshacer esta cancelación?','Deshacer',()=>{const q=D.cancels.find(z=>z.id==c);if(q.extra){const P=D.plats.find(z=>z.id==q.extra.plat);if(P){const e=(P.extras||[])[q.extra.i];if(e)delete e.until;(P.hist||[]).forEach(h=>(h.extras||[]).forEach(z=>{if(z.name==q.extra.name&&z.until==q.until)delete z.until}))}}D.cancels=D.cancels.filter(z=>z.id!=c);save()})}
 function ask2(msg,ok,fn){ask(msg,fn);$('#qs').textContent=ok}
 function cancelar(i){const p=D.people.find(x=>x.id==i),P=D.plats.filter(q=>q.users.includes(i)&&!D.cancels.some(z=>z.person==i&&z.plats.includes(q.id)));
  const t=new Date(),iso=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
@@ -186,7 +208,7 @@ function cancelar(i){const p=D.people.find(x=>x.id==i),P=D.plats.filter(q=>q.use
  const read=()=>{const [y,m,day]=$('#cd').value.split('-').map(Number);if(!y)return null;const plats=[...d.querySelectorAll('.chk input:checked')].map(x=>x.value);if(!plats.length)return null;
   const until=y*12+m-1+(day<15?0:1),o={id:id(),person:i,plats,date:$('#cd').value,until},e=$('#ce')?.value;
   if(e){const [a,b]=e.split('|');if(plats.includes(a))o.extra={plat:a,i:+b}}return o};
- const sim=(o,fn)=>{const old=D,c=JSON.parse(JSON.stringify(D));D=c;c.cancels.push(o);if(o.extra)c.plats.find(q=>q.id==o.extra.plat).extras[o.extra.i].until=o.until;try{return[fn(),c]}finally{D=old}};
+ const sim=(o,fn)=>{const old=D,c=JSON.parse(JSON.stringify(D));D=c;c.cancels.push(o);if(o.extra){const q=c.plats.find(q=>q.id==o.extra.plat),e=q.extras[o.extra.i];o.extra.name=e.name;e.until=o.until;(q.hist||[]).forEach(h=>(h.extras||[]).forEach(z=>{if(z.name==e.name&&z.until==null)z.until=o.until}))}try{return[fn(),c]}finally{D=old}};
  const show=()=>{const o=read(),r=$('#cr');if(!o){r.innerHTML='<span class="m">Marca qué plataforma cancela.</span>';return}
   const y=Math.floor(o.until/12),m=o.until%12,pm=Math.floor(m/p.every)*p.every;let pay=pm;while(!turn(p,pay))pay++;
   const key=y+'-'+pay+'-'+i,b=info(p,y,pay),[[a,after]]=sim(o,()=>[info(p,y,pay)]),v=D.paid[key];
