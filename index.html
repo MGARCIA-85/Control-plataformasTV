@@ -24,6 +24,9 @@ nav button.on{color:var(--t);background:var(--l)}
 dialog{background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:18px;width:min(92vw,460px)}
 dialog::backdrop{background:#000a}
 .paid{border-color:var(--ok)}
+.qp details{border-top:1px solid var(--l);margin-top:8px;padding-top:8px}.qp summary{display:flex;justify-content:space-between;gap:8px;list-style:none;cursor:pointer;padding:4px 0}.qp summary::-webkit-details-marker{display:none}.qp summary>b:after{content:' ›';color:var(--m)}
+.qp .ln{display:flex;justify-content:space-between;gap:10px;color:var(--m);font-size:13px;padding:3px 0}.qp .ln span:last-child{white-space:nowrap}.qp .ln:last-child{color:var(--t);font-weight:600}
+.qp .rc{display:flex;justify-content:space-between;margin-top:8px;padding-top:10px;border-top:1px solid var(--l);color:var(--ok)}
 .sim{padding:8px 10px}.sim select{margin:4px 0 0;padding:8px}.sim.fut{border-color:var(--a)}
 .qv{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.qv span{font-size:12px;text-align:right}
 .pp{display:flex;align-items:center;gap:8px;flex:none}button.hb{padding:0;width:38px;height:38px;border-radius:10px;font-size:17px}
@@ -118,7 +121,7 @@ function(){let h='<h1>Plataformas</h1>',t=0;D.plats.forEach(p=>{t+=gtq(p);const 
  <div class="pb">Titular: ${esc(name(p.holder))}<br><div class="qv"><b>${Q(gtq(p))}/mes</b><span>${vigCorta(p)}</span></div>${changes(p).map(t=>`📌 ${t}<br>`).join('')}</div>
  <div class="pb">La usan: ${usersOn(p,nowK()).map(i=>esc(name(i))).join(', ')||'nadie'}${p.day?'<br>Cobra el día '+esc(p.day):''}</div></div>`});
  return h+`<div class="m" style="margin:10px 4px">Total al mes: ${Q(r2(t))}</div><button class="full" onclick="edPlat()">+ Agregar plataforma</button>`},
-function(){let h='<h1>Familia</h1>',c=calc();D.people.forEach(p=>{const x=c[p.id];h+=`<div class="card" onclick="edPer('${p.id}')"><div class="row"><b>${esc(p.name)}</b><b>${Q(r2(x.share))}/mes</b></div><div class="m">${sched(p).join('<br>')}<br>${x.items.map(it).join(' · ')||'Sin plataformas'}${D.cancels.filter(q=>q.person==p.id).map(q=>`<div class="row" style="margin-top:8px"><span>🚫 ${q.plats.map(j=>pn((D.plats.find(z=>z.id==j)||{name:'?'}).name)).join(', ')} · se cobra hasta ${kt(q.until)}</span><button class="s" onclick="event.stopPropagation();undo('${q.id}')">Deshacer</button></div>`).join('')}</div>${D.plats.some(q=>q.users.includes(p.id)&&!D.cancels.some(z=>z.person==p.id&&z.plats.includes(q.id)))?`<button class="s full" style="margin-top:10px" onclick="event.stopPropagation();cancelar('${p.id}')">Cancelar servicio</button>`:''}</div>`});
+function(){let h='<h1>Familia</h1>'+quien(),c=calc();const fut=nowK()!=realK();D.people.forEach(p=>{const x=c[p.id];if(fut&&!x.items.length)return;h+=`<div class="card" onclick="edPer('${p.id}')"><div class="row"><b>${esc(p.name)}</b><span style="text-align:right"><b>${Q(r2(x.share))}/mes</b><div class="m">${Q(trim(p))} trimestral</div></span></div><div class="m">${sched(p).join('<br>')}<br>${x.items.map(it).join(' · ')||'Sin plataformas'}${D.cancels.filter(q=>q.person==p.id).map(q=>`<div class="row" style="margin-top:8px"><span>🚫 ${q.plats.map(j=>pn((D.plats.find(z=>z.id==j)||{name:'?'}).name)).join(', ')} · se cobra hasta ${kt(q.until)}</span><button class="s" onclick="event.stopPropagation();undo('${q.id}')">Deshacer</button></div>`).join('')}</div>${D.plats.some(q=>q.users.includes(p.id)&&!D.cancels.some(z=>z.person==p.id&&z.plats.includes(q.id)))?`<button class="s full" style="margin-top:10px" onclick="event.stopPropagation();cancelar('${p.id}')">Cancelar servicio</button>`:''}</div>`});
  return h+`<button class="full" onclick="edPer()">+ Agregar persona</button>`},
 function(){return `<h1>Ajustes</h1><div class="card">Tipo de cambio (Q por $1)<input type="number" step="any" inputmode="decimal" value="${D.rate}" onchange="askRate(this)">${(D.rates||[]).filter(h=>h.until>=nowK()).map(h=>`<div class="m">📌 Hasta ${kt(h.until)}: Q${h.rate.toFixed(2)} · desde ${kt(h.until+1)}: Q${rateAt(h.until+1).toFixed(2)}</div>`).join('')}</div>
  <div class="card"><b>Respaldo</b><p class="m">Tus datos viven solo en este teléfono. Guarda un respaldo de vez en cuando y no lo subas a GitHub.</p><button class="full" onclick="exp()">Guardar respaldo</button><button class="s full" onclick="$('#f').click()">Cargar datos o respaldo</button></div>`}];
@@ -190,9 +193,12 @@ function makePDF(Y){const {jsPDF}=window.jspdf,z=new jsPDF({unit:'mm',format:'a4
   const u=z.splitTextToSize('La usan: '+usersOn(p,nowK()).map(name).join(', '),W-4);u.forEach(l=>{txt(l,X+2);y+=4.5});y+=1;z.line(X,y-2,X+W,y-2);y+=3.5});
  txt('Total al mes: '+Q(r2(D.plats.reduce((t,p)=>t+gtq(p),0))),X+W-2,{b:1,a:'right'});y+=3;
  head('Miembros');
- D.people.forEach(p=>{const x=c[p.id];need(20);txt(p.name,X+2,{b:1,s:10.5});txt('Cuota: '+Q(r2(x.share))+'/mes',X+W-2,{b:1,a:'right'});y+=4.8;
+ D.people.forEach(p=>{const x=c[p.id];if(!x.items.length)return;need(25);txt(p.name,X+2,{b:1,s:10.5});txt('Cuota: '+Q(r2(x.share))+'/mes',X+W-2,{b:1,a:'right'});y+=4.8;txt('Trimestral: '+Q(trim(p)),X+W-2,{a:'right'});
   sched(p).forEach(t=>{txt(t.replace('📌 ',''),X+2);y+=4.5});
   names(x.items.map(t=>t.slice(0,t.lastIndexOf(' Q'))),X+2,W-4);y+=3;z.line(X,y,X+W,y);y+=5});
+ const S=settle(nowK());if(S.T.length){head('Quién le paga a quién ('+S.per+')');
+  S.T.forEach(t=>{const L=pasos(S,t);need(9+4.6*L.length);txt(name(t.de)+' le paga a '+name(t.a),X+2,{b:1,s:10.5});txt(Q(t.monto),X+W-2,{b:1,s:10.5,a:'right'});y+=5;
+   L.forEach(l=>{txt(l[0],X+7,{s:9,c:[90,90,90]});txt(l[1].replace('−','-'),X+125,{s:9,c:[90,90,90],a:'right'});y+=4.5});z.line(X,y-1.5,X+W,y-1.5);y+=4})}
  head('Reglas');
  ['No compartir correos ni contraseñas con personas fuera del grupo.','La cuota se paga a más tardar el 30 del mes que te toca (en febrero, el último día).','Para cancelar el servicio, avisar antes del 15 del mes vigente. Si avisas del 1 al 14, se te cobra hasta el mes vigente; del 15 en adelante, se te cobra también el mes siguiente.','Si una plataforma cambia de precio, se avisa al grupo y se recalculan las cuotas.','Tasa de cambio: Q'+(+rateAt(nowK())).toFixed(2)+' por $1.'].forEach((t,i)=>{const L=z.splitTextToSize((i+1)+'.  '+t,W-4);need(L.length*5+2);L.forEach(l=>{txt(l,X+2,{s:10});y+=5});y+=1.5});
  return z}
@@ -235,6 +241,21 @@ function historial(pid){const p=D.plats.find(x=>x.id==pid),T=tarifas(p),q=$('#q'
  $('#hd').onchange=e=>{e.target.value===''?delete p.desde:p.desde=+e.target.value;save();q.close();historial(pid)};
  $('#hc').onclick=()=>q.close();q.showModal()}
 const vigCorta=p=>{const t=tarifas(p).find(t=>t.estado=='Vigente');return t&&t.from!=null?'Vigente desde '+MES[t.from%12].slice(0,3)+'-'+Math.floor(t.from/12):'Vigente desde siempre'};
+function settle(k){const a=k-k%3,o={};D.people.forEach(p=>o[p.id]={share:0,net:0,front:{}});
+ for(let j=a;j<a+3;j++){const c=calc(j);for(const i in o){o[i].share+=c[i].share;o[i].net+=c[i].net}
+  D.plats.forEach(pl=>{const u=usersOn(pl,j).filter(i=>o[i]);if(!u.length||!o[pl.holder])return;const f=o[pl.holder].front;f[pl.name]=(f[pl.name]||0)+r2(gtq(pl,j)/u.length)*u.length})}
+ const deb=[],cre=[];for(const i in o){o[i].share=r2(o[i].share);o[i].net=r2(o[i].net);if(o[i].net>.5)deb.push({i,left:o[i].net});else if(o[i].net<-.5)cre.push({i,left:-o[i].net})}
+ deb.sort((x,y)=>y.left-x.left);cre.sort((x,y)=>y.left-x.left);const T=[];
+ deb.forEach((x,n)=>{let l=x.left;cre.forEach((c,m)=>{if(l<.01)return;const last=m==cre.length-1,t=r2(last?l:Math.min(l,c.left));if(t<.5)return;T.push({de:x.i,a:c.i,monto:t});c.left=r2(c.left-t);l=r2(l-t)})});
+ return{o,T,per:MES[a%12]+' a '+kt(a+2)}}
+function pasos(S,t){const x=S.o[t.de],F=Object.entries(x.front),L=[['Su parte del trimestre',Q(x.share)]];
+ F.forEach(([n,v])=>L.push(['Menos lo que ya paga directo a '+n,'− '+Q(r2(v))]));
+ if(S.T.filter(z=>z.de==t.de).length>1)L.push(['Total que debe',Q(x.net)]);
+ L.push(['Le paga a '+name(t.a),Q(t.monto)]);return L}
+function quien(){const S=settle(nowK()),R={};S.T.forEach(t=>R[t.a]=r2((R[t.a]||0)+t.monto));
+ if(!S.T.length)return'';
+ return `<div class="card qp"><b>💸 Quién le paga a quién</b><div class="m">Trimestre de ${S.per}. Toca un nombre para ver la cuenta.</div>${S.T.map(t=>`<details><summary><span>${esc(name(t.de))} → <b>${esc(name(t.a))}</b></span><b>${Q(t.monto)}</b></summary>${pasos(S,t).map(l=>`<div class="ln"><span>${esc(l[0])}</span><span>${l[1]}</span></div>`).join('')}</details>`).join('')}${Object.entries(R).map(([i,v])=>`<div class="rc"><span>${esc(name(i))} recibe en total</span><b>${Q(v)}</b></div>`).join('')}</div>`}
+const trim=p=>{const k=nowK(),a=k-k%3;let t=0;for(let j=a;j<a+3;j++)t+=calc(j)[p.id].share;return r2(t)};
 function undo(c){ask2('¿Deshacer esta cancelación?','Deshacer',()=>{const q=D.cancels.find(z=>z.id==c);if(q.extra){const P=D.plats.find(z=>z.id==q.extra.plat);if(P){const e=(P.extras||[])[q.extra.i];if(e)delete e.until;(P.hist||[]).forEach(h=>(h.extras||[]).forEach(z=>{if(z.name==q.extra.name&&z.until==q.until)delete z.until}))}}D.cancels=D.cancels.filter(z=>z.id!=c);save()})}
 function ask2(msg,ok,fn){ask(msg,fn);$('#qs').textContent=ok}
 function cancelar(i){const p=D.people.find(x=>x.id==i),P=D.plats.filter(q=>q.users.includes(i)&&!D.cancels.some(z=>z.person==i&&z.plats.includes(q.id)));
